@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>围棋游戏 | 单人模式 & 双人模式 | 完整规则</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #2a6b5e 0%, #1e4e44 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Noto Sans CJK SC', 'Roboto', 'Microsoft YaHei', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: #e0b07f;
+            background-image: radial-gradient(circle at 25% 40%, rgba(255, 215, 170, 0.3) 2%, transparent 2.5%);
+            background-size: 28px 28px;
+            border-radius: 48px;
+            padding: 24px 24px 20px 24px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+        }
+
+        .board-wrapper {
+            display: flex;
+            justify-content: center;
+            border-radius: 12px;
+            background: #deb887;
+            box-shadow: inset 0 0 0 2px #f5e6c4, 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        canvas {
+            display: block;
+            margin: 12px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            background-color: #f7e9c3;
+        }
+
+        .info-panel {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: rgba(50, 35, 25, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 60px;
+            padding: 8px 20px;
+            color: #f9eed7;
+            text-shadow: 1px 1px 0 #3a2a1e;
+        }
+
+        .turn-indicator {
+            background: #2c2118;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.3), 0 2px 4px rgba(255,255,200,0.2);
+        }
+
+        .black-turn {
+            background: #3e2a22;
+            color: #e9d6b0;
+            border-left: 6px solid #222;
+        }
+        .white-turn {
+            background: #d9c6a5;
+            color: #2c2c2c;
+            border-left: 6px solid #f0f0f0;
+        }
+
+        .capture-info {
+            background: #2f241b;
+            padding: 4px 14px;
+            border-radius: 32px;
+            font-weight: bold;
+            display: flex;
+            gap: 20px;
+            font-size: 1rem;
+        }
+
+        button {
+            background: #e9c891;
+            border: none;
+            font-size: 1rem;
+            font-weight: bold;
+            padding: 6px 18px;
+            border-radius: 32px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: 0.2s;
+            color: #2c2c2c;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        button:active {
+            transform: scale(0.96);
+        }
+        .mode-btn {
+            background: #c7a25e;
+            color: #2b1f13;
+        }
+        .mode-active {
+            background: #f3cd81;
+            box-shadow: 0 0 0 2px #ffecb3, 0 3px 8px black;
+        }
+        .reset-btn {
+            background: #b87c4f;
+            color: white;
+        }
+        .pass-btn {
+            background: #608b6f;
+            color: white;
+        }
+        .win-btn {
+            background: #b85c3a;
+            color: white;
+        }
+        .message {
+            background: #1f2c24;
+            padding: 6px 16px;
+            border-radius: 28px;
+            font-size: 0.9rem;
+            max-width: 180px;
+            text-align: center;
+        }
+        @media (max-width: 700px) {
+            .info-panel { flex-wrap: wrap; justify-content: center; }
+            .turn-indicator { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <div class="board-wrapper">
+            <canvas id="goCanvas" width="620" height="620"></canvas>
+        </div>
+        <div class="info-panel">
+            <div class="turn-indicator" id="turnText">⚫ 黑棋落子</div>
+            <div class="capture-info">
+                <span>⚫ 提子: <span id="blackCapture">0</span></span>
+                <span>⚪ 提子: <span id="whiteCapture">0</span></span>
+            </div>
+            <div>
+                <button id="modeSingleBtn" class="mode-btn mode-active">🎮 单人模式</button>
+                <button id="modeDoubleBtn" class="mode-btn">👥 双人模式</button>
+            </div>
+            <div>
+                <button id="passBtn" class="pass-btn">⏸️ 虚着 (Pass)</button>
+                <button id="resetBtn" class="reset-btn">🔄 新的一局</button>
+                <button id="endGameBtn" class="win-btn">🏆 判定胜负</button>
+            </div>
+        </div>
+        <div class="info-panel" style="margin-top: 10px; justify-content: center;">
+            <div class="message" id="gameMsg">点击棋盘落子 | 黑棋先行</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- 配置 ----------
+        const BOARD_SIZE = 19;          // 19x19 标准围棋
+        const CELL_SIZE = 620 / BOARD_SIZE;  // ≈32.63px
+        const RADIUS = CELL_SIZE * 0.4;
+        
+        let canvas = document.getElementById('goCanvas');
+        let ctx = canvas.getContext('2d');
+        
+        // 游戏状态
+        let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0)); // 0空 1黑 2白
+        let currentTurn = 1;            // 1: 黑棋(先手)  2: 白棋
+        let mode = 'single';             // 'single' or 'double'
+        let gameOver = false;
+        let blackCaptures = 0;
+        let whiteCaptures = 0;
+        let previousBoard = null;        // 存储上一回合完整棋盘(用于全局同形检测/劫争)
+        let passCount = 0;               // 连续pass次数 (连续两次pass则终局)
+        let lastMovePos = null;          // 最后落子坐标 {row, col} 用于高亮
+        
+        // AI 异步锁
+        let isAIThinking = false;
+        let aiTimeout = null;
+        
+        // DOM 元素
+        const turnTextDiv = document.getElementById('turnText');
+        const blackCaptureSpan = document.getElementById('blackCapture');
+        const whiteCaptureSpan = document.getElementById('whiteCapture');
+        const gameMsgSpan = document.getElementById('gameMsg');
+        const modeSingleBtn = document.getElementById('modeSingleBtn');
+        const modeDoubleBtn = document.getElementById('modeDoubleBtn');
+        const passBtn = document.getElementById('passBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const endGameBtn = document.getElementById('endGameBtn');
+        
+        // ---------- 辅助函数 ----------
+        function cloneBoard(source) {
+            return source.map(row => [...row]);
+        }
+        
+        // 比较两个棋盘是否完全相同
+        function isSameBoard(boardA, boardB) {
+            if (!boardA || !boardB) return false;
+            for(let i=0; i<BOARD_SIZE; i++) {
+                for(let j=0; j<BOARD_SIZE; j++) {
+                    if(boardA[i][j] !== boardB[i][j]) return false;
+                }
+            }
+            return true;
+        }
+        
+        // 获取某个组的连通块 (BFS)
+        function getGroup(boardRef, row, col, visitedSet = null) {
+            const targetColor = boardRef[row][col];
+            if(targetColor === 0) return [];
+            const queue = [[row, col]];
+            const group = [];
+            const localVisited = new Set();
+            localVisited.add(`${row},${col}`);
+            while(queue.length) {
+                const [r,c] = queue.shift();
+                group.push([r,c]);
+                const neighbors = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+                for(let [nr,nc] of neighbors) {
+                    if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && boardRef[nr][nc] === targetColor && !localVisited.has(`${nr},${nc}`)) {
+                        localVisited.add(`${nr},${nc}`);
+                        queue.push([nr,nc]);
+                    }
+                }
+            }
+            if(visitedSet) {
+                for(let pos of localVisited) visitedSet.add(pos);
+            }
+            return group;
+        }
+        
+        // 计算一组棋子的气 (邻接空点)
+        function getLiberties(boardRef, group) {
+            const liberties = new Set();
+            for(let [r,c] of group) {
+                const neighbors = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+                for(let [nr,nc] of neighbors) {
+                    if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && boardRef[nr][nc] === 0) {
+                        liberties.add(`${nr},${nc}`);
+                    }
+                }
+            }
+            return liberties.size;
+        }
+        
+        // 移除一组棋子, 并增加捕获计数 (color: 被移除方的颜色)
+        function removeGroup(boardRef, group, color) {
+            let removedCount = 0;
+            for(let [r,c] of group) {
+                if(boardRef[r][c] === color) {
+                    boardRef[r][c] = 0;
+                    removedCount++;
+                }
+            }
+            return removedCount;
+        }
+        
+        // 核心: 模拟落子 (返回是否合法, 并且若合法则返回新棋盘、提子数, 被提子颜色计数)
+        // 注意此函数仅用于模拟，不修改原棋盘，返回 {valid, newBoard, blackRemoved, whiteRemoved, newCaptureDiff}
+        function simulatePlace(boardRef, row, col, color) {
+            // 深拷贝棋盘用于模拟
+            let simBoard = cloneBoard(boardRef);
+            if(simBoard[row][col] !== 0) return {valid: false, newBoard: null, blackRemoved:0, whiteRemoved:0};
+            // 放置棋子
+            simBoard[row][col] = color;
+            // 记录被提的子 (对方棋子无气组)
+            let opponent = color === 1 ? 2 : 1;
+            let removedBlack = 0, removedWhite = 0;
+            // 检查相邻四个方向 opponent 组的气
+            const neighbors = [[row-1,col],[row+1,col],[row,col-1],[row,col+1]];
+            let groupsToRemove = [];
+            for(let [nr,nc] of neighbors) {
+                if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && simBoard[nr][nc] === opponent) {
+                    let group = getGroup(simBoard, nr, nc);
+                    if(getLiberties(simBoard, group) === 0) {
+                        groupsToRemove.push(group);
+                    }
+                }
+            }
+            // 执行提子
+            for(let group of groupsToRemove) {
+                let cnt = removeGroup(simBoard, group, opponent);
+                if(opponent === 1) removedBlack += cnt;
+                else removedWhite += cnt;
+            }
+            
+            // 自杀检测: 检查当前刚下的棋子所在组是否有气
+            let currentGroup = getGroup(simBoard, row, col);
+            if(getLiberties(simBoard, currentGroup) === 0) {
+                return {valid: false, newBoard: null, blackRemoved:0, whiteRemoved:0};
+            }
+            
+            return {valid: true, newBoard: simBoard, blackRemoved: removedBlack, whiteRemoved: removedWhite};
+        }
+        
+        // 全局面检测(劫争/全局同形): 比较新棋盘是否与上一回合棋盘完全相同
+        function isRepeatBoard(newBoard) {
+            if(!previousBoard) return false;
+            return isSameBoard(newBoard, previousBoard);
+        }
+        
+        // 完整合法性校验 (包含劫争)
+        function isValidMove(row, col, color) {
+            if(gameOver) return false;
+            if(board[row][col] !== 0) return false;
+            // 模拟
+            let sim = simulatePlace(board, row, col, color);
+            if(!sim.valid) return false;
+            // 全局同形(劫争) 检测
+            if(isRepeatBoard(sim.newBoard)) return false;
+            return true;
+        }
+        
+        // 执行落子 (已确保合法)
+        function commitMove(row, col, color) {
+            if(gameOver) return false;
+            if(!isValidMove(row, col, color)) return false;
+            // 模拟获取结果
+            let sim = simulatePlace(board, row, col, color);
+            if(!sim.valid) return false;
+            // 更新棋盘
+            board = sim.newBoard;
+            // 更新提子数
+            if(color === 1) {
+                blackCaptures += sim.whiteRemoved;
+            } else {
+                whiteCaptures += sim.blackRemoved;
+            }
+            // 更新上一回合棋盘（用于劫争）
+            previousBoard = cloneBoard(board);
+            // 记录最后落子
+            lastMovePos = {row, col};
+            // 重置pass计数
+            passCount = 0;
+            // 重绘
+            drawBoard();
+            updateUI();
+            // 切换回合
+            switchTurn();
+            return true;
+        }
+        
+        // 虚着 (pass)
+        function passMove() {
+            if(gameOver) return;
+            // 记录pass
+            passCount++;
+            // 更新上一回合棋盘（pass时棋盘不变，但需要更新劫争检测的基准棋盘）
+            previousBoard = cloneBoard(board);
+            lastMovePos = null;
+            drawBoard();
+            // 检查是否连续两次pass -> 终局并自动判定胜负
+            if(passCount >= 2) {
+                gameOver = true;
+                let winner = computeWinnerAndMessage();
+                gameMsgSpan.innerText = winner;
+                updateUITurnDisplay();
+                drawBoard(); // 重绘并显示结束状态
+                return;
+            }
+            // 切换回合
+            switchTurn();
+            // 提示信息
+            gameMsgSpan.innerText = `虚着 (Pass)，交换落子权`;
+            setTimeout(() => {
+                if(!gameOver) gameMsgSpan.innerText = `游戏进行中 · ${currentTurn === 1 ? '黑棋' : '白棋'}落子`;
+            }, 1200);
+        }
+        
+        // 切换回合 & 触发AI (单人模式)
+        function switchTurn() {
+            if(gameOver) return;
+            currentTurn = currentTurn === 1 ? 2 : 1;
+            updateUITurnDisplay();
+            drawBoard();   // 刷新高亮
+            
+            // 单人模式且当前轮到白棋(AI) 且 游戏未结束, 调用AI
+            if(mode === 'single' && currentTurn === 2 && !gameOver) {
+                scheduleAIMove();
+            }
+            // 单人模式下如果是黑棋回合,清除可能残留AI定时器
+            if(mode === 'single' && currentTurn === 1) {
+                if(aiTimeout) clearTimeout(aiTimeout);
+                isAIThinking = false;
+            }
+            if(!gameOver) gameMsgSpan.innerText = `游戏进行中 · ${currentTurn === 1 ? '黑棋' : '白棋'}落子`;
+        }
+        
+        // AI: 随机合法落子 (没有合法位置则pass)
+        function aiMove() {
+            if(gameOver) return;
+            if(mode !== 'single' || currentTurn !== 2) return;
+            if(isAIThinking) return;
+            isAIThinking = true;
+            
+            // 收集所有合法落子点
+            let legalMoves = [];
+            for(let i=0; i<BOARD_SIZE; i++) {
+                for(let j=0; j<BOARD_SIZE; j++) {
+                    if(isValidMove(i, j, 2)) {
+                        legalMoves.push([i,j]);
+                    }
+                }
+            }
+            if(legalMoves.length === 0) {
+                // 无点可下，AI 自动pass
+                isAIThinking = false;
+                passMove();
+                return;
+            }
+            // 随机选择一个合法点
+            const randomIndex = Math.floor(Math.random() * legalMoves.length);
+            const [row, col] = legalMoves[randomIndex];
+            // 执行落子
+            let success = commitMove(row, col, 2);
+            isAIThinking = false;
+            if(!success && !gameOver) {
+                // 如果由于某些即时原因失败 (极小概率, 但稳健再尝试pass)
+                if(isValidMove(row, col, 2) === false && legalMoves.length>0){
+                    // fallback 再尝试第一个
+                    let [r2,c2] = legalMoves[0];
+                    commitMove(r2, c2, 2);
+                }
+            }
+        }
+        
+        function scheduleAIMove() {
+            if(aiTimeout) clearTimeout(aiTimeout);
+            aiTimeout = setTimeout(() => {
+                if(mode === 'single' && currentTurn === 2 && !gameOver && !isAIThinking) {
+                    aiMove();
+                }
+                aiTimeout = null;
+            }, 80);
+        }
+        
+        // ---------- 胜负判定 (基于数子法 + 区域划分) ----------
+        function computeWinnerAndMessage() {
+            // 复制当前棋盘及提子数
+            let tempBoard = cloneBoard(board);
+            let bCaptures = blackCaptures;
+            let wCaptures = whiteCaptures;
+            
+            // 1. 统计盘面棋子数
+            let blackStones = 0, whiteStones = 0;
+            for(let i=0;i<BOARD_SIZE;i++){
+                for(let j=0;j<BOARD_SIZE;j++){
+                    if(tempBoard[i][j] === 1) blackStones++;
+                    else if(tempBoard[i][j] === 2) whiteStones++;
+                }
+            }
+            
+            // 2. 空点区域划分 (简单但准确的区域归属)
+            let visited = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(false));
+            let blackTerritory = 0, whiteTerritory = 0;
+            
+            for(let i=0;i<BOARD_SIZE;i++){
+                for(let j=0;j<BOARD_SIZE;j++){
+                    if(tempBoard[i][j] === 0 && !visited[i][j]){
+                        // BFS 空白区域
+                        let queue = [[i,j]];
+                        let region = [];
+                        visited[i][j] = true;
+                        while(queue.length){
+                            let [r,c] = queue.shift();
+                            region.push([r,c]);
+                            let neighbors = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+                            for(let [nr,nc] of neighbors){
+                                if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && !visited[nr][nc] && tempBoard[nr][nc] === 0){
+                                    visited[nr][nc] = true;
+                                    queue.push([nr,nc]);
+                                }
+                            }
+                        }
+                        // 分析该空白区域相邻的棋子颜色
+                        let surroundBlack = false, surroundWhite = false;
+                        for(let [r,c] of region){
+                            let neighbors = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+                            for(let [nr,nc] of neighbors){
+                                if(nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE){
+                                    if(tempBoard[nr][nc] === 1) surroundBlack = true;
+                                    if(tempBoard[nr][nc] === 2) surroundWhite = true;
+                                }
+                            }
+                        }
+                        if(surroundBlack && !surroundWhite) blackTerritory += region.length;
+                        else if(surroundWhite && !surroundBlack) whiteTerritory += region.length;
+                        // 双方相邻或者无邻接 -> 公共区域 或 未确定 不算入任何一方
+                    }
+                }
+            }
+            
+            let blackTotal = blackStones + bCaptures + blackTerritory;
+            let whiteTotal = whiteStones + wCaptures + whiteTerritory;
+            let komi = 6.5;   // 白棋贴6.5目 (数子法对应贴3又3/4子？简化: 黑棋184胜, 但这里直观比较总分)
+            // 中国规则数子法黑棋184子胜，但为了方便直接比较 (因为空+子+提子总和361 + 贴目补偿)
+            // 由于我们有地域算法，总和棋子+提子+领地 = 棋盘总交叉点(361) + 提子重复? 不对，提子额外计入了, 但双方提子分别计入, 总和会超过361. 但胜负差值是正确的
+            // 更精确：黑棋分数 = 黑子+黑提+黑空；白棋分数 = 白子+白提+白空；比较差值，并减去贴目。
+            let blackScore = blackTotal;
+            let whiteScore = whiteTotal + komi;
+            
+            let winnerMsg = "";
+            if(blackScore > whiteScore) winnerMsg = "🏆 黑棋胜利！ 🏆";
+            else if(whiteScore > blackScore) winnerMsg = "🏆 白棋胜利！ 🏆";
+            else winnerMsg = "🤝 平局 (罕见) 🤝";
+            
+            let detail = `黑: ${blackStones}子 + ${bCaptures}提 + ${blackTerritory}空 = ${blackTotal}  |  白: ${whiteStones}子 + ${wCaptures}提 + ${whiteTerritory}空 + 6.5 = ${whiteScore.toFixed(1)}`;
+            gameMsgSpan.innerText = `${winnerMsg}  ${detail}`;
+            return winnerMsg;
+        }
+        
+        // 外部调用胜负判定并显示
+        function judgeAndShowWinner() {
+            if(gameOver) {
+                computeWinnerAndMessage();
+                return;
+            }
+            gameOver = true;
+            let winner = computeWinnerAndMessage();
+            updateUITurnDisplay();
+            drawBoard();
+        }
+        
+        // ---------- UI更新与绘制 ----------
+        function updateUITurnDisplay() {
+            if(gameOver) {
+                turnTextDiv.innerText = gameOver ? "🏁 终局 🏁" : (currentTurn === 1 ? "⚫ 黑棋落子" : "⚪ 白棋落子");
+                turnTextDiv.style.background = "#4a3a2e";
+                return;
+            }
+            if(currentTurn === 1) {
+                turnTextDiv.innerText = "⚫ 黑棋落子";
+                turnTextDiv.className = "turn-indicator black-turn";
+            } else {
+                turnTextDiv.innerText = "⚪ 白棋落子";
+                turnTextDiv.className = "turn-indicator white-turn";
+            }
+            blackCaptureSpan.innerText = blackCaptures;
+            whiteCaptureSpan.innerText = whiteCaptures;
+        }
+        
+        function updateUI() {
+            updateUITurnDisplay();
+            blackCaptureSpan.innerText = blackCaptures;
+            whiteCaptureSpan.innerText = whiteCaptures;
+        }
+        
+        function drawBoard() {
+            ctx.clearRect(0, 0, 620, 620);
+            // 绘制网格线
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#2c1e12';
+            for(let i=0; i<BOARD_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i*CELL_SIZE + CELL_SIZE/2, CELL_SIZE/2);
+                ctx.lineTo(i*CELL_SIZE + CELL_SIZE/2, 620 - CELL_SIZE/2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(CELL_SIZE/2, i*CELL_SIZE + CELL_SIZE/2);
+                ctx.lineTo(620 - CELL_SIZE/2, i*CELL_SIZE + CELL_SIZE/2);
+                ctx.stroke();
+            }
+            // 画星位 (天元/小目)
+            let starPoints = [3,9,15];  // 0-index 对应围棋3,9,15 (实际19路星位)
+            for(let i of starPoints) {
+                for(let j of starPoints) {
+                    if((i===3||i===9||i===15) && (j===3||j===9||j===15)){
+                        if(i===9 && j===9 || (i===3&&j===3) || (i===3&&j===15) || (i===15&&j===3) || (i===15&&j===15)){
+                            ctx.fillStyle = '#c47e3a';
+                            ctx.beginPath();
+                            ctx.arc(i*CELL_SIZE + CELL_SIZE/2, j*CELL_SIZE + CELL_SIZE/2, CELL_SIZE*0.12, 0, 2*Math.PI);
+                            ctx.fill();
+                            ctx.fillStyle = '#e9b35f';
+                            ctx.beginPath();
+                            ctx.arc(i*CELL_SIZE + CELL_SIZE/2, j*CELL_SIZE + CELL_SIZE/2, CELL_SIZE*0.07, 0, 2*Math.PI);
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+            // 额外天元已包括，侧边星位 左上右下等 (3,15等)
+            
+            // 绘制棋子
+            for(let i=0; i<BOARD_SIZE; i++) {
+                for(let j=0; j<BOARD_SIZE; j++) {
+                    let val = board[i][j];
+                    if(val !== 0) {
+                        let x = j*CELL_SIZE + CELL_SIZE/2;
+                        let y = i*CELL_SIZE + CELL_SIZE/2;
+                        let gradient = ctx.createRadialGradient(x-5, y-5, 5, x, y, RADIUS);
+                        if(val === 1) {
+                            gradient.addColorStop(0, '#2b2b2b');
+                            gradient.addColorStop(1, '#111111');
+                            ctx.fillStyle = gradient;
+                        } else {
+                            gradient.addColorStop(0, '#f9f9fc');
+                            gradient.addColorStop(1, '#d0d0d8');
+                            ctx.fillStyle = gradient;
+                        }
+                        ctx.shadowBlur = 0;
+                        ctx.beginPath();
+                        ctx.arc(x, y, RADIUS, 0, 2*Math.PI);
+                        ctx.fill();
+                        ctx.strokeStyle = '#6b4c3b';
+                        ctx.lineWidth = 0.8;
+                        ctx.stroke();
+                    }
+                }
+            }
+            // 高亮最后落子
+            if(lastMovePos) {
+                let {row, col} = lastMovePos;
+                let x = col*CELL_SIZE + CELL_SIZE/2;
+                let y = row*CELL_SIZE + CELL_SIZE/2;
+                ctx.beginPath();
+                ctx.arc(x, y, RADIUS+4, 0, 2*Math.PI);
+                ctx.strokeStyle = '#ffd966';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(x, y, RADIUS-3, 0, 2*Math.PI);
+                ctx.strokeStyle = '#ffb347';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+        }
+        
+        // ---------- 重置游戏 ----------
+        function resetGame() {
+            if(aiTimeout) clearTimeout(aiTimeout);
+            isAIThinking = false;
+            board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0));
+            currentTurn = 1;
+            blackCaptures = 0;
+            whiteCaptures = 0;
+            gameOver = false;
+            passCount = 0;
+            lastMovePos = null;
+            previousBoard = cloneBoard(board);
+            drawBoard();
+            updateUI();
+            gameMsgSpan.innerText = "游戏已重置 · 黑棋先行";
+            // 如果是单人模式且当前轮到白棋？重置后永远是黑棋，所以不需要主动调用AI
+        }
+        
+        // 切换模式
+        function setMode(newMode) {
+            if(aiTimeout) clearTimeout(aiTimeout);
+            isAIThinking = false;
+            mode = newMode;
+            resetGame();
+            if(mode === 'single') {
+                modeSingleBtn.classList.add('mode-active');
+                modeDoubleBtn.classList.remove('mode-active');
+                gameMsgSpan.innerText = "单人模式 (黑棋-你 vs 白棋-AI)";
+            } else {
+                modeDoubleBtn.classList.add('mode-active');
+                modeSingleBtn.classList.remove('mode-active');
+                gameMsgSpan.innerText = "双人模式 (交替落子)";
+            }
+        }
+        
+        // 鼠标点击处理
+        function handleCanvasClick(e) {
+            if(gameOver) {
+                gameMsgSpan.innerText = "对局已结束，请按「新的一局」";
+                return;
+            }
+            if(mode === 'single' && currentTurn !== 1) {
+                gameMsgSpan.innerText = "请等待AI落子...";
+                return;
+            }
+            if(isAIThinking) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let mouseX = (e.clientX - rect.left) * scaleX;
+            let mouseY = (e.clientY - rect.top) * scaleY;
+            let col = Math.round((mouseX - CELL_SIZE/2) / CELL_SIZE);
+            let row = Math.round((mouseY - CELL_SIZE/2) / CELL_SIZE);
+            if(row<0 || row>=BOARD_SIZE || col<0 || col>=BOARD_SIZE) return;
+            if(isValidMove(row, col, currentTurn)) {
+                commitMove(row, col, currentTurn);
+            } else {
+                gameMsgSpan.innerText = "⚠️ 非法落子 (无气/劫争/重复)";
+                setTimeout(() => {
+                    if(!gameOver) gameMsgSpan.innerText = `游戏进行中 · ${currentTurn === 1 ? '黑棋' : '白棋'}落子`;
+                }, 800);
+            }
+        }
+        
+        // 事件绑定
+        canvas.addEventListener('click', handleCanvasClick);
+        resetBtn.addEventListener('click', () => resetGame());
+        passBtn.addEventListener('click', () => { if(!gameOver && !isAIThinking) passMove(); });
+        endGameBtn.addEventListener('click', () => judgeAndShowWinner());
+        modeSingleBtn.addEventListener('click', () => setMode('single'));
+        modeDoubleBtn.addEventListener('click', () => setMode('double'));
+        
+        // 初始化
+        function init() {
+            resetGame();
+            setMode('single');
+            drawBoard();
+        }
+        init();
+    })();
+</script>
+</body>
+</html>
